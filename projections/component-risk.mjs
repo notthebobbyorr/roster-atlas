@@ -1,4 +1,4 @@
-export const componentRiskSource = {snapshot:'skills-2027-a84ed2e56648',season:2027};
+export const componentRiskSource = {snapshot:'skills-2027-a1e5610c8b20',season:2027};
 export const componentRiskColumns = [
  ['overall_risk_score','Overall risk %',1],
  ['performance_risk_score','Performance risk %',1],
