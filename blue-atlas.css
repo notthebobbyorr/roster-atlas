@@ -1,0 +1,143 @@
+/* Blue Atlas · shared by the application shell and each embedded view. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+:root {
+  color-scheme: light;
+  --atlas-bg: #f4f5f6;
+  --atlas-surface: #fff;
+  --atlas-surface2: #ebeeef;
+  --atlas-border: #d7dddf;
+  --atlas-header: #1c3c4a;
+  --atlas-header-text: #fff;
+  --atlas-text: #182830;
+  --atlas-muted: #5b6a71;
+  --atlas-link: #05709e;
+  --atlas-primary: #0793cf;
+  --atlas-on-primary: #111;
+  --atlas-secondary: #2d6fa8;
+  --atlas-accent: #fad542;
+  --atlas-success: #2e8b57;
+  --atlas-warning: #c98a0b;
+  --atlas-danger: #c0432f;
+  --atlas-info: #2d6fa8;
+  --atlas-heat-low: var(--atlas-danger);
+  --atlas-heat-mid: #f1f3f3;
+  --atlas-heat-high: var(--atlas-success);
+  --atlas-pine: linear-gradient(120deg, #1f4d41, #142228);
+  --atlas-pine-gold: linear-gradient(135deg, #1f6b55, #d9a21b);
+  --atlas-mix-2: radial-gradient(ellipse at 0% 16%, #0c95d0, #2d6fa8);
+  --atlas-soft: color-mix(in srgb, var(--atlas-primary) 12%, white);
+  --atlas-tint: color-mix(in srgb, var(--atlas-primary) 8%, white);
+  --atlas-caution-bg: color-mix(in srgb, var(--atlas-warning) 15%, white);
+  --atlas-caution-ink: color-mix(in srgb, var(--atlas-warning) 58%, var(--atlas-text));
+  --atlas-success-ink: color-mix(in srgb, var(--atlas-success) 78%, var(--atlas-text));
+  --atlas-hard-shadow: -2.78px 1.12px 0 rgb(27 43 50 / 16%);
+  --atlas-radius: 10px;
+  --atlas-ease: cubic-bezier(.2,.8,.2,1);
+  --atlas-motion: 180ms var(--atlas-ease);
+  --atlas-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --atlas-mono: "JetBrains Mono", ui-monospace, monospace;
+  font: 400 15px/1.5 var(--atlas-sans);
+  font-variant-numeric: tabular-nums;
+  background: var(--atlas-bg);
+  color: var(--atlas-text);
+}
+body { font: inherit; background: var(--atlas-bg); color: var(--atlas-text); }
+button, input, select, textarea, .hitter-downside-tooltip { font-family: var(--atlas-sans); }
+h1, h2, h3, .brand strong { font-weight: 700; letter-spacing: -.01em; text-transform: none; }
+h1, .login h1, .workspace-bar h1 { font-size: 1.953125rem; line-height: 1.2; }
+h2 { font-size: 1.5625rem; }
+h3 { font-size: 1.25rem; }
+label, .eyebrow { text-transform: none; }
+.controls label { min-width: 0; }
+.controls select { max-width: 100%; }
+code, pre, kbd, samp, td.number, .stat b, .total dd, input[type=number] { font-family: var(--atlas-mono); }
+a { color: var(--atlas-link); }
+body > header, .page-header {
+  background: var(--atlas-header) var(--atlas-mix-2);
+  color: var(--atlas-header-text);
+  border: 0;
+  box-shadow: var(--atlas-hard-shadow);
+}
+.page-header { border-radius: var(--atlas-radius); padding: 1rem 1.25rem; }
+header .brand, header .brand small, header a:not(.button), .page-header :is(h1,p,.eyebrow) { color: var(--atlas-header-text); }
+.monogram { background: var(--atlas-header); color: var(--atlas-accent); border-radius: var(--atlas-radius); }
+.panel, .card, .tablebox, .table-scroll, .running-tracker, dialog, #login, .player:not(td,th) {
+  border-width: 0; border-radius: var(--atlas-radius); box-shadow: var(--atlas-hard-shadow);
+}
+.running-tracker { backdrop-filter: none; }
+input:not([type=checkbox],[type=radio],[type=file]), select, textarea {
+  background-color: var(--atlas-surface); color: var(--atlas-text); border: 1px solid var(--atlas-border);
+}
+input[type=checkbox], input[type=radio], progress { accent-color: var(--atlas-primary); }
+button, .button, .file-button, .primary-link, .file:not(input), .scenario-import {
+  font-weight: 600; letter-spacing: 0; text-transform: none; border-radius: 8px;
+}
+button, .button, .secondary, .file-button {
+  background: var(--atlas-soft); color: var(--atlas-link); border: 0;
+}
+#login form button, .login form button, .primary-link, #new-list, #save, #scenario-save, #scenario-add, #new-team {
+  background: var(--atlas-primary); color: var(--atlas-on-primary);
+  box-shadow: var(--atlas-hard-shadow); border-radius: 8px;
+}
+button.quiet, .column-sort, #head button { background: transparent; color: inherit; box-shadow: none; }
+button.danger, .exclude-player, #delete-team, #scenario-delete, #archive {
+  color: var(--atlas-danger); background: color-mix(in srgb, var(--atlas-danger) 10%, white);
+}
+nav button, #views button { border: 0; border-radius: 999px; box-shadow: none; font-weight: 600; }
+nav .active, #views button[aria-pressed=true] { background: var(--atlas-header); color: var(--atlas-header-text); }
+header :is(.quiet, #logout) { color: var(--atlas-header); background: var(--atlas-surface); }
+.good, .dc-on, .dc-ahead, .position-chip.met { color: var(--atlas-success-ink); }
+.bad { color: var(--atlas-heat-low); }
+.bartrack { background: var(--atlas-heat-mid); }
+.bar { background: var(--atlas-heat-high); }
+.projection-table tbody tr:nth-child(even), .projection-table tbody tr:nth-child(even) th { background: var(--atlas-surface); }
+:is(.scroll,.table-scroll,.whip-comparison-table,.dc-scroll) table { background: var(--atlas-surface); }
+:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--atlas-link); outline-offset: 2px;
+}
+@media (hover:hover) {
+  button:hover:enabled, .button:hover { background-color: color-mix(in srgb, var(--atlas-primary) 19%, white); }
+  #login form button:hover:enabled, .login form button:hover:enabled, .primary-link:hover,
+  :is(#new-list,#save,#scenario-save,#scenario-add,#new-team):hover:enabled { background: color-mix(in srgb, var(--atlas-primary) 92%, white); }
+  nav .active:hover:enabled, #views button[aria-pressed=true]:hover:enabled { background: var(--atlas-header); }
+  tbody tr:hover td, .projection-table tbody tr:hover th { background: var(--atlas-tint); }
+  :is(.panel,.card,.player:not(td,th)):hover { box-shadow: var(--atlas-hard-shadow), 0 0 0 1px var(--atlas-soft); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  body > main, body > #login, #dashboard:not([hidden]), #workspace:not([hidden]) { animation: atlas-fade var(--atlas-motion) backwards; }
+  .player:not(td,th):nth-child(-n+4) { animation: atlas-fade var(--atlas-motion) backwards; }
+  .player:nth-child(2) { animation-delay: 40ms; }
+  .player:nth-child(3) { animation-delay: 80ms; }
+  .player:nth-child(4) { animation-delay: 120ms; }
+  button, .button, .panel, .card { transition: background-color var(--atlas-motion), box-shadow var(--atlas-motion), transform var(--atlas-motion); }
+  :is(button:enabled,.button):active { transform: scale(.97); }
+}
+@keyframes atlas-fade { from { opacity: 0; } to { opacity: 1; } }

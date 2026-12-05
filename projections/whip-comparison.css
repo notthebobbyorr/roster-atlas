@@ -2,18 +2,18 @@
  display: block;
  margin: .3rem 0;
  font-size: .75rem;
- color: #a9e2d2;
+ color: var(--atlas-link);
 }
 .whip-comparison {
  width: min(43rem, calc(100% - 1.25rem));
  max-height: 85dvh;
  padding: 1rem;
- border: 1px solid #496272;
+ border: 1px solid var(--atlas-border);
  border-radius: .6rem;
- background: #16242e;
- color: #f2f5f7;
+ background: var(--atlas-surface);
+ color: var(--atlas-text);
 }
-.whip-comparison::backdrop { background: rgb(6 12 17 / .75); }
+.whip-comparison::backdrop { background: rgb(27 43 50 / .65); }
 .whip-comparison form {
  display: flex;
  align-items: center;
@@ -26,16 +26,16 @@
 .whip-comparison caption {
  margin-bottom: .5rem;
  text-align: left;
- color: #afc5d0;
+ color: var(--atlas-muted);
 }
 .whip-comparison th, .whip-comparison td { position: static; padding: .45rem .4rem; }
 .whip-comparison th:first-child { position: sticky; left: 0; z-index: 1; }
-.whip-comparison th[scope=row] { background: #16242e; min-width: 6rem; white-space: normal; }
+.whip-comparison th[scope=row] { background: var(--atlas-surface); min-width: 6rem; white-space: normal; }
 .whip-comparison th:not(:first-child), .whip-comparison td {
  text-align: right;
  font-variant-numeric: tabular-nums;
 }
-.whip-comparison small { display: block; color: #afc5d0; font-weight: normal; }
+.whip-comparison small { display: block; color: var(--atlas-muted); font-weight: normal; }
 .pitcher-team-controls {
  display: flex;
  align-items: end;
