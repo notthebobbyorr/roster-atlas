@@ -1,4 +1,4 @@
-export const componentRiskSource = {snapshot:'skills-2027-a1e5610c8b20',season:2027};
+export const componentRiskSource = {snapshot:'skills-2027-41146b5ac0e9',season:2027};
 export const componentRiskColumns = [
  ['overall_risk_score','Overall risk %',1],
  ['performance_risk_score','Performance risk %',1],
@@ -31,7 +31,8 @@ export function attachOfficialComponentWorkload(data,payload) {
   const key=profile.mlbid+':'+profile.kind, old=workloads.players[key];
   if(!old)return profile;
   const [exposure,...outcomes]=values;
-  const rates={...line.rates};
+  const plan=hitter?payload.granular?.[profile.mlbid]:null;
+  const rates={...line.rates,...plan?.rates};
   const variant={...old.variants[old.selected]};
   if(hitter){
    Object.assign(variant,{PA:exposure,AB:exposure*rates.AB_PA,ab_per_pa:rates.AB_PA});
@@ -41,8 +42,8 @@ export function attachOfficialComponentWorkload(data,payload) {
    [rates.W_IP,rates.SV_IP]=outcomes.map(total=>total===null?null:exposure>0?total/exposure:0);
   }
   workloads.players[key]={...old,variants:{...old.variants,[old.selected]:variant}};
-  return {...profile,complete_projection:{...line,rates,...(hitter?{PA:exposure,unbudgeted_PA:values[4]}:{IP:exposure})}};
+  return {...profile,...(plan?{hitter_playing_time:plan,team_id:plan.team_id,team:plan.team}:{}),complete_projection:{...line,rates,...(plan?.OPS!=null?{OPS:plan.OPS,BABIP:plan.BABIP}:{}),...(hitter?{PA:exposure,unbudgeted_PA:values[4]}:{IP:exposure})}};
  });
  return {...data,workloads,core:{...data.core,players,official_component_workload:true,
-  projection_note:'Official 2027 Component Blend. Hitter PA uses the dynamic role simulation, team redistribution and the regulars intercept. Risk uses the same baseline workload.'}};
+  projection_note:'Official 2027 Component Blend. Matched hitters use the granular depth charts, including availability, platoon starts and shared DH time. Risk scores come from the prior simulation.'}};
 }

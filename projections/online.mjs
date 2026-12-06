@@ -1,4 +1,4 @@
-import {attachOfficialComponentWorkload,componentRiskProfiles,componentRiskSource} from './component-risk.mjs?v=skills-2027-a1e5610c8b20';
+import {attachOfficialComponentWorkload,componentRiskProfiles,componentRiskSource} from './component-risk.mjs?v=skills-2027-41146b5ac0e9';
 import {attachWHIPResearch, validateWHIPResearch, whipComparisonRows, whipResearchSource} from './whip-research.mjs?v=pitcher-teams-20261118';
 import {attachHitterResearch,hitterComparisonRows,hitterResearchKind,hitterResearchSource,validateHitterResearch} from './hitter-research.mjs?v=combined-blend-20261119';
 import {pitcherTeamKind,pitcherTeamSource,previewPitcherTeam,validatePitcherTeamContext} from './pitcher-team-preview.mjs?v=pitcher-teams-20261118';
@@ -175,6 +175,14 @@ window.projectionHitterComparison=async mlbid=>{
  const rows=hitterComparisonRows(profile,payload);
  const workload=componentBaseline?.hitting?.[mlbid];
  if(!workload)return rows;
+ const plan=componentBaseline?.granular?.[mlbid];
+ if(plan?.OPS!=null){
+  const row=rows.find(row=>row.model==='pitcher_composite');
+  if(row){
+   const r={...row.rates,...plan.rates};
+   Object.assign(row,{rates:r,avg:r.H_PA/r.AB_PA,slg:r.TB_PA/r.AB_PA,obp:(r.H_PA+r.BB_PA+r.HBP_PA)/(r.AB_PA+r.BB_PA+r.HBP_PA+r.SF_PA),ops:plan.OPS,babip:plan.BABIP});
+  }
+ }
  return rows.flatMap(row=>row.model!=='pitcher_composite'?[row]:[
   {...row,label:'Component Blend · Budgeted PA',pa:workload[0]},
   {...row,label:'Component Blend · Unbudgeted PA',pa:workload[4]}
@@ -300,6 +308,7 @@ function clear(){
  pitcherWorkloadRuntime=null;
  lineupRuntime=null;lineupOverrides={};
  authenticated=false;window.projectionRankingOwner=null;sessionEpoch++;requestId++;modelEpoch++;runtimes=new Map();savesRoles={};window.skillGradesState=null;modelKey=defaultModel;$('model').value=defaultModel;$('modelControls').hidden=true;
+ clearTeamLineups();
  $('dashboard').hidden=true;$('dashboard').removeAttribute('src');
  $('views').hidden=true;$('retry').hidden=true;$('logout').hidden=true;$('login').hidden=false;
 }
@@ -307,6 +316,9 @@ async function showView(){
  if(!authenticated)return;
  const id=++requestId,roster=selectedView()==='roster';
  $('modelControls').hidden=false;
+ const granular=activeModel().whipResearch==='pitcher_composite';
+ $('teamLineups').hidden=$('downloadWorkbook').hidden=!granular;
+ if(!granular)clearTeamLineups();
  if($('active-model-label'))$('active-model-label').textContent=activeModel().label;
  if($('downloadForecasts'))$('downloadForecasts').hidden=!activeModel().downloads?.projections_csv;
  if($('downloadRunsRBI'))$('downloadRunsRBI').hidden=!activeModel().downloads?.runs_rbi_csv;
@@ -344,6 +356,23 @@ $('logout').onclick=async()=>{clear();$('status').textContent='Signing out…';t
 $('rankingsTab').onclick=()=>{if(selectedView()==='rankings')showView();else location.hash='rankings';};
 $('rosterTab').onclick=()=>{if(selectedView()==='roster')showView();else location.hash='roster';};
 $('retry').onclick=showView;
+function clearTeamLineups(){
+ $('teamLineups').open=false;
+ $('lineupFrame').removeAttribute('srcdoc');
+}
+$('teamLineups').ontoggle=async()=>{
+ const panel=$('teamLineups'),frame=$('lineupFrame'),epoch=sessionEpoch;
+ if(!authenticated||panel.hidden||!panel.open||frame.hasAttribute('srcdoc'))return;
+ try{
+  const html=await (await privateFetch(componentRiskSource.snapshot,'lineups.html')).text();
+  if(authenticated&&epoch===sessionEpoch&&!panel.hidden&&panel.open)frame.srcdoc=html;
+ }catch(error){if(authenticated&&epoch===sessionEpoch)$('status').textContent=error.message;}
+};
+$('downloadWorkbook').onclick=async()=>{
+ if(!authenticated||activeModel().whipResearch!=='pitcher_composite')return;
+ try{await download(componentRiskSource.snapshot,'Atlas-2027-Granular-Playing-Time.xlsx');}
+ catch(error){$('status').textContent=error.message;}
+};
 if($('downloadForecasts'))$('downloadForecasts').onclick=async()=>{
  if(!authenticated||!activeModel().downloads?.projections_csv)return;
  try{await downloadProjections(activeModel().downloads.projections_csv);}
