@@ -10,3 +10,4 @@ main{padding:14px 18px}.controls,.actions{margin:9px 0;gap:8px}p:empty{display:n
 .lineup-units table{width:100%;min-width:0;font-variant-numeric:tabular-nums}
 .lineup-units .dc-scroll{margin-bottom:14px}
 .lineup-units small{display:block;font-weight:400;color:var(--muted)}
+#lineup-units table th,#lineup-units table td{text-align:left}
