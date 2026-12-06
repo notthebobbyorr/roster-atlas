@@ -14,7 +14,8 @@ import {compileLists,projection} from './rankings-core.mjs?v=pa-budget-20261120'
 import {starterRoles} from './starter-roles.mjs?v=rr-20261113-1';
 import {rosterStatus} from './roster-status.mjs?v=rr-20261113-1';
 import {formatInnings} from './workload-rounding.mjs?v=workload-rounding-1';
-import {assignmentOptions,createTeam,addPick,addPlaceholder,positionProgress,teamTotals,validateTeam,readTeamFile,cleanForecast,projectionAge,rosterAges} from './roster-builder-core.mjs?v=pa-budget-20261120';
+import {assignmentOptions,createTeam,addPick,addPlaceholder,positionProgress,teamTotals,validateTeam,readTeamFile,cleanForecast,projectionAge,rosterAges} from './roster-builder-core.mjs?v=lineup-units-1';
+import {lineupOptions,setLineupSlot,slots,unitSkills,playerUnitSkills,weightedSkill} from './lineup.mjs';
 import {draftGuidelines} from './draft-guidelines.mjs?v=roster-builder-1';
 import {attachContracts} from './rankings-contracts.mjs?v=recommended-contracts-1';
 import {matchesTableFilters,mountTableFilters} from './table-filters.mjs?v=official-component-20261120';
@@ -59,6 +60,14 @@ if(!core.rotation_context)$('workload').querySelector?.('[value=rotation_context
 if(core.park_mode==='as_projected'){$('park').disabled=true;$('park').title='Open Compare Models for a pitcher to preview a destination team or neutral park.';}
 const pool=compileLists(starterRoles,core.players,parent.projectionEligiblePositions)['All Players'];
 attachContracts({pool},contracts,season);
+let extraSkills={},lineupSkillNote='';
+if(parent.projectionLineupSkills){
+ try{
+  const supplement=await parent.projectionLineupSkills();
+  if(supplement.season===season)extraSkills=supplement.players;
+ }catch{lineupSkillNote=' Supplement unavailable for takeoff and pSwStr.';}
+ if(owner!==parent.projectionRankingOwner)throw Error('Session changed.');
+}
 const entryByKey=new Map(pool.map(entry=>[entry.key,entry]));
 const compareWHIP=core.projection_model==='complete_20261104'&&parent.projectionWHIPComparison;
 const compareHitters=core.projection_model==='complete_20261104'&&parent.projectionHitterComparison;
@@ -97,12 +106,16 @@ function forecast(entry,{preview=true}={}){
  if(!forecastCache.has(key))forecastCache.set(key,projection(core,pt,entry,{model,...scenarioSettings(team.method,preview),...pitcherTeams?.options(entry),park:team.park,view:team.view,saves,savesRole:parent.projectionSavesRole?.(entry.mlbid)||'auto',savesOverrides:parent.projectionSavesRoleOverrides?.()||{}}));
  return forecastCache.get(key);
 }
+function liveSkills(entry,f){
+ const profile=workloadProfile(core,pt,entry,scenarioSettings(currentTeam().method,false).method);
+ return playerUnitSkills(entry.kind,profile,f,extraSkills[entry.key]);
+}
 function pickForecast(pick){
  const entry=entryByKey.get(pick.key),live=Boolean(entry?.profile);
- if(live)return {pick,entry,live,forecast:forecast(entry)};
+ if(live){const f=forecast(entry);return {pick,entry,live,forecast:f,skills:liveSkills(entry,f)};}
  const saved=pick.snapshot.forecast;
  const risk=pick.snapshot.season===season?core.component_blend_risk?.[pick.key]:null;
- return {pick,entry,live,forecast:risk?{...saved,stats:{...saved.stats,...risk}}:saved};
+ return {pick,entry,live,skills:pick.snapshot.skills,forecast:risk?{...saved,stats:{...saved.stats,...risk}}:saved};
 }
 function optionsForPick(pick){
  const entry=entryByKey.get(pick.key),options=entry?assignmentOptions(entry):pick.eligible;
@@ -112,7 +125,8 @@ function refreshSnapshots(){
  const team=currentTeam();
  team.picks=team.picks.map(pick=>{
   const entry=entryByKey.get(pick.key);if(!entry?.profile)return pick;
-  return {...pick,eligible:optionsForPick(pick),snapshot:{model,season,age:projectionAge(entry,pick,season),saved_at:new Date().toISOString(),forecast:cleanForecast(forecast(entry,{preview:false}))}};
+  const f=forecast(entry,{preview:false});
+  return {...pick,eligible:optionsForPick(pick),snapshot:{model,season,age:projectionAge(entry,pick,season),saved_at:new Date().toISOString(),skills:liveSkills(entry,f),forecast:cleanForecast(f)}};
  });
 }
 function persist(message='Saved on this device · export a team file for backup or another device.'){
@@ -164,9 +178,39 @@ function gradeCells(f){return gradeColumns.map(key=>'<td class="number">'+fmt(f?
 function riskHeaders(){return componentRiskColumns.map(([,label])=>'<th>'+label+'</th>').join('');}
 function riskCells(f){return componentRiskColumns.map(([key,,digits])=>'<td class="number">'+fmt(statValue(f,key),digits)+'</td>').join('');}
 function statHeaders(){return playerColumns.map(([,label])=>'<th>'+label+'</th>').join('');}
+function renderLineup(){
+ const rateCell=r=>{
+  const value=r.value===Infinity?'∞':fmt(r.value,r.digits);
+  const status={ahead:'Ahead',on:'On target',behind:'Behind',unknown:'Unrated'}[r.status];
+  return '<td class="dc-'+r.status+'">'+value+'<small>'+status+' · '+r.known+'/'+r.total+'</small></td>';
+ };
+ const skillCell=(rows,key,weight)=>{
+  const stat=weightedSkill(rows,key,weight);
+  return '<td>'+fmt(stat.value)+'<small>'+stat.known+'/'+stat.total+' known</small></td>';
+ };
+ $('lineup-units').innerHTML=['Hitter','Pitcher'].map(kind=>{
+  const rows=rosterRows.filter(r=>r.pick.kind===kind);
+  const starters=rows.filter(r=>r.pick.lineupSlot),bench=rows.filter(r=>!r.pick.lineupSlot);
+  const rates=unit=>draftChampionsPace(unit,80).rates.filter(r=>r.kind===kind);
+  const benchRates=rates(bench);
+  const categoryRows=rates(starters).map((r,i)=>'<tr><th scope="row">'+r.unit+'<small>'+((r.inverse||r.lower)?'Lower':'Higher')+' is better</small></th>'+rateCell(r)+'<td>'+fmt(r.targets[80],r.digits)+'</td>'+rateCell(benchRates[i])+'</tr>').join('');
+  const weight=kind==='Hitter'?'PA':'IP';
+  const skills=unitSkills[kind].map(([key,label])=>'<tr><th scope="row">'+label+'</th>'+skillCell(starters,key,weight)+skillCell(bench,key,weight)+'</tr>').join('');
+  return '<div><h3>'+kind+'s</h3><p>'+starters.length+'/'+slots[kind].length+' starting slots filled · '+bench.length+' on bench</p><div class="dc-scroll"><table><thead><tr><th>Category rate</th><th>Starters</th><th>DC 80th</th><th>Bench</th></tr></thead><tbody>'+categoryRows+'</tbody></table></div><div class="dc-scroll"><table><thead><tr><th>Projected skill</th><th>Starters</th><th>Bench</th></tr></thead><tbody>'+skills+'</tbody></table></div></div>';
+ }).join('');
+ $('lineup-weight-note').textContent='Skill averages use projected hitter PA or pitcher IP. Coverage counts players with a known value and positive workload. Category rates use matched AB or IP. *The W/9 target uses DC wins and innings.'+lineupSkillNote;
+}
+function allowedSlots(pick){return lineupOptions(pick,optionsForPick(pick));}
+function lineupControl(pick){
+ const options=allowedSlots(pick).map(slot=>{
+  const occupant=currentTeam().picks.find(p=>p.lineupSlot===slot&&p!==pick);
+  return '<option value="'+slot+'"'+(pick.lineupSlot===slot?' selected':'')+'>'+slot+(occupant?' · '+esc(occupant.name):'')+'</option>';
+ });
+ return '<select data-lineup="'+esc(pick.key)+'" aria-label="Lineup slot for '+esc(pick.name)+'"><option value="">Bench</option>'+options.join('')+'</select>';
+}
 function renderRoster(){
- $('roster-head').innerHTML='<tr><th>Round</th><th class="player">Player</th><th title="Age at July 1 of the projection season">Age</th><th>Assigned position</th><th>RP plan</th>'+statHeaders()+gradeColumns.map(key=>'<th>'+key+' SD</th>').join('')+'<th>Sum SD (base 3)</th><th>Sum SD (with R/RBI)</th><th>Sum SD (all 5)</th><th>SLAM</th><th>ACE</th>'+riskHeaders()+'<th>Draft notes</th><th>Remove</th></tr>';
- $('roster-rows').innerHTML=rosterRows.map(({pick,entry,live,forecast:f})=>'<tr><td><input class="round" type="number" min="1" max="50" data-round="'+esc(pick.key)+'" value="'+pick.round+'" aria-label="Draft round for '+esc(pick.name)+'"></td><td class="player">'+esc(pick.name)+downsideBadgeHTML(pick.placeholder?null:(entry||pick),f,season)+'<small>'+esc(pick.kind)+' · '+(pick.placeholder?'Placeholder · no projection':live?esc(entry.team.replaceAll('-',' ')):'Saved '+esc(pick.snapshot.model)+' · '+pick.snapshot.season)+'</small>'+whipComparisonButton(entry,compareWHIP,compareHitters)+pitcherTeamNote(entry)+projectedSkillsHTML(entry?workloadProfile(core,pt,entry,scenarioSettings(currentTeam().method,false).method):null,core.projected_skill_dictionary)+'</td><td class="number">'+fmt(projectionAge(entry,pick,season))+'</td><td><select data-position="'+esc(pick.key)+'" aria-label="Assigned position for '+esc(pick.name)+'">'+optionsForPick(pick).map(pos=>'<option value="'+pos+'"'+(pos===pick.position?' selected':'')+'>'+pos+'</option>').join('')+'</select></td><td>'+(pick.position==='RP'?'<select data-relief="'+esc(pick.key)+'" aria-label="Relief plan for '+esc(pick.name)+'">'+[['closer','Closer'],['spec','Spec'],['other','Other RP']].map(([code,label])=>'<option value="'+code+'"'+(pick.reliefType===code?' selected':'')+'>'+label+'</option>').join('')+'</select>':'—')+'</td>'+statCells(f,pick.position==='SP',entry)+gradeCells(f)+riskCells(f)+'<td><input class="note" maxlength="500" data-note="'+esc(pick.key)+'" value="'+esc(pick.note)+'" aria-label="Draft notes for '+esc(pick.name)+'"></td><td><button class="danger" type="button" data-remove="'+esc(pick.key)+'" aria-label="Remove '+esc(pick.name)+'">×</button></td></tr>').join('')||'<tr><td class="empty" colspan="25">Your roster is empty. Find a drafted player below and click Add.</td></tr>';
+ $('roster-head').innerHTML='<tr><th>Round</th><th class="player">Player</th><th title="Age at July 1 of the projection season">Age</th><th>Lineup slot</th><th>Assigned position</th><th>RP plan</th>'+statHeaders()+gradeColumns.map(key=>'<th>'+key+' SD</th>').join('')+'<th>Sum SD (base 3)</th><th>Sum SD (with R/RBI)</th><th>Sum SD (all 5)</th><th>SLAM</th><th>ACE</th>'+riskHeaders()+'<th>Draft notes</th><th>Remove</th></tr>';
+ $('roster-rows').innerHTML=rosterRows.map(({pick,entry,live,forecast:f})=>'<tr><td><input class="round" type="number" min="1" max="50" data-round="'+esc(pick.key)+'" value="'+pick.round+'" aria-label="Draft round for '+esc(pick.name)+'"></td><td class="player">'+esc(pick.name)+downsideBadgeHTML(pick.placeholder?null:(entry||pick),f,season)+'<small>'+esc(pick.kind)+' · '+(pick.placeholder?'Placeholder · no projection':live?esc(entry.team.replaceAll('-',' ')):'Saved '+esc(pick.snapshot.model)+' · '+pick.snapshot.season)+'</small>'+whipComparisonButton(entry,compareWHIP,compareHitters)+pitcherTeamNote(entry)+projectedSkillsHTML(entry?workloadProfile(core,pt,entry,scenarioSettings(currentTeam().method,false).method):null,core.projected_skill_dictionary)+'</td><td class="number">'+fmt(projectionAge(entry,pick,season))+'</td><td>'+lineupControl(pick)+'</td><td><select data-position="'+esc(pick.key)+'" aria-label="Assigned position for '+esc(pick.name)+'">'+optionsForPick(pick).map(pos=>'<option value="'+pos+'"'+(pos===pick.position?' selected':'')+'>'+pos+'</option>').join('')+'</select></td><td>'+(pick.position==='RP'?'<select data-relief="'+esc(pick.key)+'" aria-label="Relief plan for '+esc(pick.name)+'">'+[['closer','Closer'],['spec','Spec'],['other','Other RP']].map(([code,label])=>'<option value="'+code+'"'+(pick.reliefType===code?' selected':'')+'>'+label+'</option>').join('')+'</select>':'—')+'</td>'+statCells(f,pick.position==='SP',entry)+gradeCells(f)+riskCells(f)+'<td><input class="note" maxlength="500" data-note="'+esc(pick.key)+'" value="'+esc(pick.note)+'" aria-label="Draft notes for '+esc(pick.name)+'"></td><td><button class="danger" type="button" data-remove="'+esc(pick.key)+'" aria-label="Remove '+esc(pick.name)+'">×</button></td></tr>').join('')||'<tr><td class="empty" colspan="25">Your roster is empty. Find a drafted player below and click Add.</td></tr>';
 }
 function fortyMan(entry){return rosterStatus.players[String(entry.mlbid)]?.forty_man||(rosterStatus.official_teams===30?'no':'unknown');}
 function renderPool(){
@@ -186,7 +230,7 @@ function renderGuidelines(){
  const bullets=items=>'<ul>'+items.map(text=>'<li>'+esc(text)+'</li>').join('')+'</ul>';
  $('guidelines-content').innerHTML='<p class="muted">'+esc(draftGuidelines.context)+'</p><div class="guideline-live"><span>'+(team.picks.length===50?'Draft complete':'Next draft round: '+round)+'</span><span class="'+(volume<13?'attention':'')+'">400+ projected AB: '+volume+' / 13 hitters</span><span class="'+(round>=13&&catchers.length<2?'attention':'')+'">Catchers: '+catchers.length+' · two by round 13</span><span class="'+(round>=10&&closers.length<2?'attention':'')+'">Marked closers: '+closers.length+' / 2</span><span>Marked specs: '+specs.length+' / 5</span></div><p class="muted">Closer/spec labels are your draft-plan tags, not changes to saves projections. Catcher counts do not establish starting jobs. The 400-AB screen uses the selected playing-time scenario; use projected playing time for this volume check.</p>'+stages.map(stage=>'<h3>'+esc(stage.title)+'</h3><p>'+esc(stage.text)+'</p>').join('')+'<details><summary>Full cheat-sheet guidelines</summary><h3>Core principles</h3>'+bullets(draftGuidelines.principles)+'<h3>Closers & specs</h3>'+bullets(draftGuidelines.closers)+'<h3>Rounds 41–50</h3>'+bullets(draftGuidelines.late)+'<h3>When to fill each spot · historical top-12 median rounds</h3><div class="scroll"><table><thead><tr><th>Spot</th><th>Round</th></tr></thead><tbody>'+draftGuidelines.timing.map(([spot,when])=>'<tr><td>'+esc(spot)+'</td><td>'+esc(when)+'</td></tr>').join('')+'</tbody></table></div><p>'+esc(draftGuidelines.timingNote)+'</p><h3>Round-by-round plan</h3>'+bullets(draftGuidelines.stages.map(stage=>stage.title+': '+stage.text))+'</details>';
 }
-function render(){renderPreviewControls();teamControls();rosterRows=currentTeam().picks.map(pickForecast);renderTracker();renderTotals();renderRoster();renderGuidelines();renderPool();}
+function render(){renderPreviewControls();teamControls();rosterRows=currentTeam().picks.map(pickForecast);renderTracker();renderTotals();renderLineup();renderRoster();renderGuidelines();renderPool();}
 function download(name,text,type){const url=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 const fileName=()=>currentTeam().name.replace(/[^A-Za-z0-9_-]+/g,'-')||'draft-team';
 $('dc-target').addEventListener('change',()=>action(()=>{const level=Number($('dc-target').value);if(![50,80,90].includes(level))throw Error('Choose a DC target.');currentTeam().dcTarget=level;renderTotals();persist('Draft Champions target saved for this roster.');}));
@@ -209,7 +253,8 @@ $('pool-rows').addEventListener('change',event=>{if(event.target?.dataset?.workl
 $('pool-rows').addEventListener('click',event=>{const reset=event.target.closest('button[data-reset-workload]');if(reset?.dataset?.resetWorkload){setWorkloadPreview(reset.dataset.resetWorkload,null);forecastCache.clear();render();$('status').textContent='Selected playing-time estimate restored.';return;}const button=event.target.closest('button[data-add]');if(!button)return;action(()=>{const entry=entryByKey.get(button.dataset.add);if(!entry)throw Error('Player unavailable.');teams[activeId]=addPick(currentTeam(),entry,forecast(entry,{preview:false}),{model,season});render();persist(entry.name+' added. Position assignment can be changed in Your roster.');});});
 $('roster-rows').addEventListener('click',event=>{const reset=event.target.closest('button[data-reset-workload]');if(reset?.dataset?.resetWorkload){setWorkloadPreview(reset.dataset.resetWorkload,null);forecastCache.clear();render();$('status').textContent='Selected playing-time estimate restored.';return;}const button=event.target.closest('button[data-remove]');if(!button)return;action(()=>{currentTeam().picks=currentTeam().picks.filter(pick=>pick.key!==button.dataset.remove);render();persist('Player removed.');});});
 $('roster-rows').addEventListener('change',event=>{if(event.target?.dataset?.workloadPreview){action(()=>editWorkload(event.target));return;}action(()=>{
- const input=event.target,data=input.dataset||{},key=data.position||data.round||data.note||data.relief,pick=currentTeam().picks.find(p=>p.key===key);if(!pick)return;
+ const input=event.target,data=input.dataset||{},key=data.lineup||data.position||data.round||data.note||data.relief,pick=currentTeam().picks.find(p=>p.key===key);if(!pick)return;
+ if(data.lineup)setLineupSlot(currentTeam(),pick,input.value,allowedSlots);
  if(data.position){if(!optionsForPick(pick).includes(input.value))throw Error('Choose an eligible position.');pick.position=input.value;if(pick.position==='RP'&&pick.reliefType==='other')pick.reliefType='spec';}
  if(data.round){const value=Number(input.value);if(!Number.isInteger(value)||value<1||value>50){renderRoster();throw Error('Draft round must be a whole number from 1 to 50.');}pick.round=value;}
  if(data.note)pick.note=input.value.slice(0,500);
@@ -228,8 +273,8 @@ $('import-team').onchange=async event=>{
  }catch(error){$('status').textContent=error.message;}finally{event.target.value='';}
 };
 $('export-csv').onclick=()=>action(()=>{
- const header=['Round','Player','Age (July 1)','MLB ID','Group','Assigned position','RP plan','Notes','Projection source','Playing time','Saved scenario','Scenario base','Temporary PA/IP',...playerColumns.map(([,label])=>label),...gradeColumns.map(key=>key+' SD'),'Sum SD (base 3)','Sum SD (with R/RBI)','Sum SD (all 5)','SLAM','ACE',...componentRiskColumns.map(([,label])=>label)];
- const rows=rosterRows.map(({pick,entry,live,forecast:f})=>[pick.round,pick.name,projectionAge(entry,pick,season)??'',pick.mlbid,pick.kind,pick.position,pick.position==='RP'?pick.reliefType:'',pick.note,pick.placeholder?'Placeholder (no projection)':live?model:pick.snapshot.model+' (saved)',currentTeam().method,scenarioUI?.selected()?.name||'',scenarioUI?.selected()?.base||'',workloadPreviews()[pick.key]??'',...playerColumns.map(([key])=>key==='IP_per_start'&&pick.position!=='SP'?'':statValue(f,key)??''),...gradeColumns.map(key=>f?.grades?.[key]??''),f?.sum??'',f?.sum_with_runs_rbi??'',f?.sum_full??'',f?.offense_grade??'',f?.pitching_grade??'',...componentRiskColumns.map(([key])=>statValue(f,key)??'')]);
+ const header=['Round','Player','Age (July 1)','MLB ID','Group','Lineup slot','Assigned position','RP plan','Notes','Projection source','Playing time','Saved scenario','Scenario base','Temporary PA/IP',...playerColumns.map(([,label])=>label),...gradeColumns.map(key=>key+' SD'),'Sum SD (base 3)','Sum SD (with R/RBI)','Sum SD (all 5)','SLAM','ACE',...componentRiskColumns.map(([,label])=>label)];
+ const rows=rosterRows.map(({pick,entry,live,forecast:f})=>[pick.round,pick.name,projectionAge(entry,pick,season)??'',pick.mlbid,pick.kind,pick.lineupSlot||'Bench',pick.position,pick.position==='RP'?pick.reliefType:'',pick.note,pick.placeholder?'Placeholder (no projection)':live?model:pick.snapshot.model+' (saved)',currentTeam().method,scenarioUI?.selected()?.name||'',scenarioUI?.selected()?.base||'',workloadPreviews()[pick.key]??'',...playerColumns.map(([key])=>key==='IP_per_start'&&pick.position!=='SP'?'':statValue(f,key)??''),...gradeColumns.map(key=>f?.grades?.[key]??''),f?.sum??'',f?.sum_with_runs_rbi??'',f?.sum_full??'',f?.offense_grade??'',f?.pitching_grade??'',...componentRiskColumns.map(([key])=>statValue(f,key)??'')]);
  download(fileName()+'.csv',[header,...rows].map(row=>row.map(value=>'"'+String(value??'').replaceAll('"','""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8');
 });
 try{scenarioUI=mountWorkloadScenarios({document,storage:localStorage,owner,assertOwner,model,snapshot:parent.skillGradesSnapshot?.()||model,core,pt,entries:pool,getPreviews:workloadPreviews,select:id=>{currentTeam().method=id;$('workload').value=id;},onChange:s=>{if(s)currentTeam().workloadScenario=s;else delete currentTeam().workloadScenario;if(parent.projectionClearWorkloadPreviews)parent.projectionClearWorkloadPreviews();else localPreviews.clear(model);forecastCache.clear();render();persist();},download:(...args)=>download(...args)});for(const team of Object.values(teams))if(team.workloadScenario?.model===model&&team.workloadScenario?.snapshot===(parent.skillGradesSnapshot?.()||model))scenarioUI.adopt(team.workloadScenario);for(const team of Object.values(teams))if(team.method.startsWith('saved:')){try{scenarioUI.resolve(team.method);}catch{team.method='projected';loadError='The saved playing-time scenario is unavailable for this model/snapshot. Projected playing time selected; import a matching scenario to restore it.';}}}catch(error){loadError='Saved scenarios unavailable: '+error.message;for(const team of Object.values(teams))if(team.method.startsWith('saved:'))team.method='projected';}

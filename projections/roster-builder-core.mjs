@@ -2,6 +2,7 @@ import {componentRiskColumns} from './component-risk.mjs?v=pa-budget-20261120';
 import {isSavedWorkload,validateWorkloadScenario} from './playing-time-scenarios.mjs?v=frozen-workloads-1';
 import {roundInnings} from './workload-rounding.mjs?v=workload-rounding-1';
 
+import {lineupOptions,unitSkills} from './lineup.mjs';
 export const rosterPositions=['C','1B','2B','SS','3B','OF','UT','SP','RP'];
 export const hitterTargets={C:4,'1B':3,'2B':3,SS:3,'3B':3,OF:10};
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
@@ -109,7 +110,7 @@ export function validateTeam(raw){
  if(raw.sumSort!==undefined&&!['sum','sum_with_runs_rbi','sum_full'].includes(raw.sumSort))throw Error('Invalid Sum SD sort setting.');
  if(raw.dcTarget!==undefined&&![50,80,90].includes(raw.dcTarget))throw Error('Invalid Draft Champions target.');
  if(!Array.isArray(raw.picks)||raw.picks.length>50)throw Error('A team must contain at most 50 players.');
- const seen=new Set(),picks=raw.picks.map(p=>{
+ const occupied=new Set(),seen=new Set(),picks=raw.picks.map(p=>{
   if(!plain(p)||!['Hitter','Pitcher'].includes(p.kind)||!text(p.name,120)||!p.name.trim())throw Error('Invalid or duplicate player.');
   const manual=p.placeholder===true;
   if(manual? p.mlbid!==null||!text(p.key,100)||!/^manual:[A-Za-z0-9_-]+$/.test(p.key)
@@ -119,12 +120,17 @@ export function validateTeam(raw){
   if(!Array.isArray(p.eligible)||!p.eligible.length||p.eligible.some(pos=>!rosterPositions.includes(pos)||(p.kind==='Pitcher'?!['SP','RP'].includes(pos):['SP','RP'].includes(pos)))||!p.eligible.includes(p.position))throw Error('Invalid position assignment.');
   if(!Number.isInteger(p.round)||p.round<1||p.round>50||!text(p.note,500)||!['closer','spec','other'].includes(p.reliefType))throw Error('Invalid draft round, note, or relief designation.');
   if(!plain(p.snapshot)||!text(p.snapshot.model,40)||!Number.isInteger(p.snapshot.season)||!text(p.snapshot.saved_at,60)||!plain(p.snapshot.forecast))throw Error('Missing saved projection.');
+  if(p.lineupSlot!==undefined){
+   if(!lineupOptions(p).includes(p.lineupSlot)||occupied.has(p.lineupSlot))throw Error('Invalid or duplicate starting slot.');
+   occupied.add(p.lineupSlot);
+  }
+  const skills=manual?{}:Object.fromEntries(unitSkills[p.kind].map(([key])=>[key,p.snapshot.skills?.[key]]).filter(([,value])=>finite(value)));
   const forecast=cleanForecast(manual?null:p.snapshot.forecast);
   if([forecast.IP_per_start,forecast.PA,forecast.AB,forecast.IP,...Object.entries(forecast.stats).filter(([key])=>key!=='K_minus_BB_pct').map(([,value])=>value),...Object.values(forecast.batting||{})].some(value=>finite(value)&&value<0))throw Error('Saved workload and outcome stats cannot be negative.');
   if(finite(forecast.stats.K_minus_BB_pct)&&Math.abs(forecast.stats.K_minus_BB_pct)>100)throw Error('Saved K-BB% must be between -100 and 100 percentage points.');
   if(finite(forecast.stats.BABIP_against)&&forecast.stats.BABIP_against>1)throw Error('Saved BABIP against must be between zero and one.');
   if(finite(forecast.stats.xHR_FB_pct)&&forecast.stats.xHR_FB_pct>100)throw Error('Saved xHR/FB% must be between 0 and 100.');
-  return {...p,eligible:[...new Set(p.eligible)],snapshot:{model:manual?'placeholder':p.snapshot.model,season:p.snapshot.season,age:manual?null:validAge(p.snapshot.age)?p.snapshot.age:null,saved_at:p.snapshot.saved_at,forecast}};
+  return {...p,eligible:[...new Set(p.eligible)],snapshot:{model:manual?'placeholder':p.snapshot.model,season:p.snapshot.season,age:manual?null:validAge(p.snapshot.age)?p.snapshot.age:null,saved_at:p.snapshot.saved_at,...(Object.keys(skills).length?{skills}:{}),forecast}};
  });
  return {id:raw.id,name:raw.name.trim(),split:raw.split,method:raw.method,...(workloadScenario?{workloadScenario}:{}),park:raw.park,view:raw.view,sumSort:raw.sumSort||'sum',...(raw.dcTarget!==undefined?{dcTarget:raw.dcTarget}:{}),showGuidelines:raw.showGuidelines===true,picks};
 }

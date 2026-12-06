@@ -6,3 +6,8 @@
 
 /* Player rows take priority; long notes open on demand. */
 main{padding:14px 18px}.controls,.actions{margin:9px 0;gap:8px}p:empty{display:none}h1{font-size:25px;margin:0 0 8px}.compact-notes,.compact-tools{border:1px solid var(--atlas-border);border-radius:7px;padding:8px 11px;margin:8px 0}.compact-notes summary,.compact-tools summary{cursor:pointer;color:var(--atlas-link);font-size:12px}.compact-notes{margin-top:12px}.compact-tools .list-tools{border:0;margin:0;padding:8px 0}.scroll,.scroll.pool{max-height:78vh}th,td{padding:7px 8px}#status:empty{display:none}#count{margin:4px 0}
+.lineup-units{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+.lineup-units table{width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.lineup-units .dc-scroll{margin-bottom:14px}
+.lineup-units td,.lineup-units thead th:not(:first-child){text-align:right}
+.lineup-units small{display:block;font-weight:400;color:var(--muted)}

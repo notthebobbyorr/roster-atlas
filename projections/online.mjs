@@ -223,6 +223,10 @@ window.projectionWHIPComparison=async (mlbid,team='')=>{
   return {...row,era:preview.ERA,whip:preview.WHIP,rates:preview.team_preview??row.rates};
  }):rows;
 };
+window.projectionLineupSkills=async()=>{
+ if(!authenticated)throw Error('Sign in to view projections.');
+ return supplementLoad({snapshot:'lineup-skills-2027-8985f432de88'},'atlas-lineup-skills',sessionEpoch,runtimes);
+};
 window.skillGradesLoad=async()=>(await runtimeLoad()).core;
 window.skillGradesWorkloadsLoad=async()=>(await runtimeLoad()).workloads;
 window.projectionContractsLoad=async()=>(await runtimeLoad()).contracts;
@@ -331,7 +335,7 @@ async function showView(){
   await window.skillGradesLoad();
   if(!authenticated||id!==requestId)return;
   $('dashboard').title=roster?'Roster builder':'Player rankings';
-  $('dashboard').src=(roster?'roster-builder.html':'rankings.html')+'?v=pa-budget-20261120&model='+encodeURIComponent(modelKey);
+  $('dashboard').src=(roster?'roster-builder.html?v=lineup-units-1':'rankings.html?v=pa-budget-20261120')+'&model='+encodeURIComponent(modelKey);
   $('dashboard').hidden=false;$('status').textContent='';
  }catch(error){if(id===requestId&&authenticated){$('status').textContent=error.message;$('retry').hidden=false;}}
 }
