@@ -9,5 +9,4 @@ main{padding:14px 18px}.controls,.actions{margin:9px 0;gap:8px}p:empty{display:n
 .lineup-units{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
 .lineup-units table{width:100%;min-width:0;font-variant-numeric:tabular-nums}
 .lineup-units .dc-scroll{margin-bottom:14px}
-.lineup-units td,.lineup-units thead th:not(:first-child){text-align:right}
 .lineup-units small{display:block;font-weight:400;color:var(--muted)}
