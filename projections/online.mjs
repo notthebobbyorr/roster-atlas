@@ -1,4 +1,4 @@
-import {attachOfficialComponentWorkload,componentRiskProfiles,componentRiskSource} from './component-risk.mjs?v=skills-2027-9030813c59d6';
+import {attachOfficialComponentWorkload,componentRiskProfiles,componentRiskSource} from './component-risk.mjs?v=skills-2027-dfcaf7bc6752';
 import {attachWHIPResearch, validateWHIPResearch, whipComparisonRows, whipResearchSource} from './whip-research.mjs?v=pitcher-teams-20261118';
 import {attachHitterResearch,hitterComparisonRows,hitterResearchKind,hitterResearchSource,validateHitterResearch} from './hitter-research.mjs?v=combined-blend-20261119';
 import {pitcherTeamKind,pitcherTeamSource,previewPitcherTeam,validatePitcherTeamContext} from './pitcher-team-preview.mjs?v=pitcher-teams-20261118';
@@ -209,13 +209,16 @@ window.projectionSetPitcherDestination=(id,team,context)=>{
 window.projectionWHIPComparison=async (mlbid,team='')=>{
  const epoch=sessionEpoch,generation=modelEpoch,cache=runtimes,version=activeModel().runtime;
  if(!authenticated||version!==skillModels.complete_20261104.runtime)throw Error('Choose Component Blend to compare pitcher models.');
- const [{core},payload,context]=await Promise.all([
+ const [{core,componentBaseline},payload,context]=await Promise.all([
   runtimeLoad({baseOnly:true}),loadWHIPResearch(epoch,cache,version),team?window.projectionPitcherTeamContext():null
  ]);
  if(!authenticated||epoch!==sessionEpoch||generation!==modelEpoch)throw Error('Model or session changed.');
  const profile=core.players.find(p=>p.kind==='Pitcher'&&p.mlbid===mlbid&&p.complete_projection);
  if(!profile)throw Error('No 2027 projection is available for this pitcher.');
  const rows=whipComparisonRows(profile,payload);
+ const adjustment=componentBaseline?.pitcher_beam?.[mlbid];
+ const composite=rows.find(row=>row.model==="pitcher_composite");
+ if(adjustment&&composite) Object.assign(composite,{era:adjustment.ERA,whip:adjustment.WHIP,rates:{...composite.rates,...adjustment.rates}});
  return team?rows.map(row=>{
   const atlas=profile.complete_projection;
   const line=row.model==='complete_20261104'||row.fallback?atlas:

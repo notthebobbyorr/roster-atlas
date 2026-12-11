@@ -1,4 +1,4 @@
-export const componentRiskSource = {snapshot:'skills-2027-9030813c59d6',season:2027};
+export const componentRiskSource = {snapshot:'skills-2027-dfcaf7bc6752',season:2027};
 export const componentRiskColumns = [
  ['overall_risk_score','Overall risk %',1],
  ['performance_risk_score','Performance risk %',1],
@@ -34,7 +34,8 @@ export function attachOfficialComponentWorkload(data,payload) {
   const plan=hitter?payload.granular?.[profile.mlbid]:null;
   const beam=hitter?payload.beam?.[profile.mlbid]:null;
   const contact=beam??plan;
-  const rates={...line.rates,...plan?.rates,...beam?.rates};
+  const pitching=hitter?null:payload.pitcher_beam?.[profile.mlbid];
+  const rates={...line.rates,...plan?.rates,...beam?.rates,...pitching?.rates};
   const variant={...old.variants[old.selected]};
   if(hitter){
    Object.assign(variant,{PA:exposure,AB:exposure*rates.AB_PA,ab_per_pa:rates.AB_PA});
@@ -44,7 +45,7 @@ export function attachOfficialComponentWorkload(data,payload) {
    [rates.W_IP,rates.SV_IP]=outcomes.map(total=>total===null?null:exposure>0?total/exposure:0);
   }
   workloads.players[key]={...old,variants:{...old.variants,[old.selected]:variant}};
-  return {...profile,...(plan?{hitter_playing_time:plan,team_id:plan.team_id,team:plan.team}:{}),complete_projection:{...line,rates,...(contact?.OPS!=null?{OPS:contact.OPS,BABIP:contact.BABIP}:{}),...(hitter?{PA:exposure,unbudgeted_PA:values[4]}:{IP:exposure})}};
+  return {...profile,...(plan?{hitter_playing_time:plan,team_id:plan.team_id,team:plan.team}:{}),complete_projection:{...line,rates,...(pitching?{pitching_research:{...line.pitching_research,...pitching.rates},ERA:pitching.ERA,WHIP:pitching.WHIP}:{}),...(contact?.OPS!=null?{OPS:contact.OPS,BABIP:contact.BABIP}:{}),...(hitter?{PA:exposure,unbudgeted_PA:values[4]}:{IP:exposure})}};
  });
  return {...data,workloads,core:{...data.core,players,official_component_workload:true,
   projection_note:'Official 2027 Component Blend. Matched hitters use the granular depth charts, including availability, platoon starts and shared DH time. Risk scores come from the prior simulation.'}};
