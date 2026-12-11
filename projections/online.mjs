@@ -1,4 +1,4 @@
-import {attachOfficialComponentWorkload,componentRiskProfiles,componentRiskSource} from './component-risk.mjs?v=skills-2027-41146b5ac0e9';
+import {attachOfficialComponentWorkload,componentRiskProfiles,componentRiskSource} from './component-risk.mjs?v=skills-2027-9030813c59d6';
 import {attachWHIPResearch, validateWHIPResearch, whipComparisonRows, whipResearchSource} from './whip-research.mjs?v=pitcher-teams-20261118';
 import {attachHitterResearch,hitterComparisonRows,hitterResearchKind,hitterResearchSource,validateHitterResearch} from './hitter-research.mjs?v=combined-blend-20261119';
 import {pitcherTeamKind,pitcherTeamSource,previewPitcherTeam,validatePitcherTeamContext} from './pitcher-team-preview.mjs?v=pitcher-teams-20261118';
@@ -176,11 +176,12 @@ window.projectionHitterComparison=async mlbid=>{
  const workload=componentBaseline?.hitting?.[mlbid];
  if(!workload)return rows;
  const plan=componentBaseline?.granular?.[mlbid];
- if(plan?.OPS!=null){
+ const beam=componentBaseline?.beam?.[mlbid],contact=beam??plan;
+ if(contact?.OPS!=null){
   const row=rows.find(row=>row.model==='pitcher_composite');
   if(row){
-   const r={...row.rates,...plan.rates};
-   Object.assign(row,{rates:r,avg:r.H_PA/r.AB_PA,slg:r.TB_PA/r.AB_PA,obp:(r.H_PA+r.BB_PA+r.HBP_PA)/(r.AB_PA+r.BB_PA+r.HBP_PA+r.SF_PA),ops:plan.OPS,babip:plan.BABIP});
+   const r={...row.rates,...plan?.rates,...beam?.rates};
+   Object.assign(row,{rates:r,avg:r.H_PA/r.AB_PA,slg:r.TB_PA/r.AB_PA,obp:(r.H_PA+r.BB_PA+r.HBP_PA)/(r.AB_PA+r.BB_PA+r.HBP_PA+r.SF_PA),ops:contact.OPS,babip:contact.BABIP});
   }
  }
  return rows.flatMap(row=>row.model!=='pitcher_composite'?[row]:[
