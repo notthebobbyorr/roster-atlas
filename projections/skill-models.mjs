@@ -5,4 +5,5 @@ for(const [id,label] of Object.entries({whip_league_tree:'League tree',whip_trai
 }
 export const skillWorkloads="workloads-2027-7af8600a7a7d";
 skillModels.pitcher_composite.downloads={projections_csv:"component_blend_2027_dynamic.csv"};
-export const defaultSkillModel="pitcher_composite";
+skillModels.mc_median={...skillModels.pitcher_composite,label:'2027 · MC Median',mcMedian:'skills-2027-cccdfe00275e',downloads:{projections_csv:'atlas_mc_median_2027.csv'}};
+export const defaultSkillModel="mc_median";

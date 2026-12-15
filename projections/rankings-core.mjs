@@ -84,7 +84,37 @@ export function projection(core,pt,entry,options={}){
  const forecast=playerProjection(core,pt,entry,options);
  const risk=core.component_blend_risk?.[entry.mlbid+':'+entry.kind];
  if(risk)Object.assign(forecast.stats,risk);
+ const median=core.mcMedian?.[entry.mlbid+':'+entry.kind];
+ if(median&&(options.method??'projected')==='projected'&&!options.pitcherDestination&&
+    (options.savesRole??'auto')==='auto'&&!finite(options.workloadOverrides?.[entry.key])){
+  return medianProjection(forecast,entry.kind,median,options.view);
+ }
  return forecast;
+}
+// Each outcome is ranked independently. Reconstructing ratios from median counts
+// or adding category medians would give a different result from the simulation.
+export function medianProjection(base,kind,m,view){
+ const bat=kind==='Hitter',stats={...base.stats};
+ const visible=bat?['HR','SB','R','RBI','AVG','OBP','SLG','OPS']:['K','W','SV','ERA','WHIP'];
+ for(const key of [...visible,'GS','FP','SD3','SD5'])stats[key]=m[key];
+ for(const k of ['K_pct','BB_pct'])stats[k]=finite(m[k])?100*m[k]:null;
+ stats.K_minus_BB_pct=finite(m.K_pct)&&finite(m.BB_pct)?100*(m.K_pct-m.BB_pct):null;
+ const result={...base,stats,source:'2027 MC Median'};
+ if(bat){
+  result.PA=m.PA;result.AB=m.AB;
+  stats.Power=m.AB>0?m.HR/m.AB:null;stats.Speed=m.AB>0?m.SB/m.AB:null;
+  result.batting={H:m.H,BB:m.BB,AB:m.AB,HBP:m.HBP,TB:m.H+m.D+2*m.T+3*m.HR,SF:Math.max(0,m.PA-m.AB-m.BB-m.HBP)};
+ }else{
+  result.IP=m.IP;stats.HR_allowed=m.HR;
+  result.wins={W:m.W,source:result.source};
+  result.saves={...base.saves,SV:m.SV,source:result.source,detailText:'Median saves across 12,000 seasons.'};
+ }
+ if(view!=='quality'){
+  result.grades=bat?{Power:m.z_HR,Speed:m.z_SB,AVG:m.z_AVG,R:m.z_R,RBI:m.z_RBI}:
+   {K:m.z_K,ERA:m.z_ERA,WHIP:m.z_WHIP,W:m.z_W,SV:m.z_SV};
+  result.sum=m.SD3;result.sum_full=m.SD5;result.sum_with_runs_rbi=bat?m.SD5:m.SD3;
+ }
+ return result;
 }
 function playerProjection(core,pt,entry,{model='original',method='projected',park='current',view='contribution',saves=null,savesRole='auto',savesOverrides={},workloadOverrides={},pitcherDestination,pitcherTeamContext}={}){
  if(core.projection_model==='complete_20261104')return completedProjection(core,pt,entry,{model,method,view,saves,savesRole,savesOverrides,workloadOverrides,pitcherDestination,pitcherTeamContext});

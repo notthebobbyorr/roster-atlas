@@ -11,7 +11,7 @@ import {hitterOutcomeSource} from './hitter-outcomes-source.mjs?v=hitter-outcome
 import {attachHitterOutcomes} from './hitter-outcomes.mjs?v=single-hr-total-20261109-1';
 import {expectedHomeRunsSource} from './expected-home-runs-source.mjs?v=xhr-20261108-1';
 import {attachExpectedHomeRuns} from './expected-home-runs.mjs?v=single-hr-total-20261109-1';
-import * as skillRegistry from './skill-models.mjs?v=official-component-20261120';
+import * as skillRegistry from './skill-models.mjs?v=mc-20261215';
 import {projectSaves,saveRoleOptions,savesExplainer} from './saves.mjs?v=closer-availability-20261116';
 import {closingOpportunitySource} from './closing-opportunities-source.mjs?v=closer-availability-20261116';
 import {attachDirectPitcherWorkloads} from './direct-pitcher-workloads.mjs?v=direct-workloads-20261111-1';
@@ -55,7 +55,7 @@ window.projectionRoundInnings=roundInnings;window.projectionRoundPA=roundPA;wind
 window.projectionRoundWorkloadVariant=roundWorkloadVariant;window.projectionRoundOutcomeExplanation=roundOutcomeExplanation;
 window.skillGradesState=null;
 window.skillGradesModel=()=>modelKey;
-window.skillGradesSnapshot=()=>activeModel().runtime;
+window.skillGradesSnapshot=()=>activeModel().mcMedian||activeModel().runtime;
 async function runtimeLoad({baseOnly=false}={}){
  if(!authenticated)throw Error('Sign in to view projections.');
  const selectedModel=activeModel(),version=selectedModel.runtime,epoch=sessionEpoch,generation=modelEpoch,cache=runtimes;
@@ -144,7 +144,14 @@ async function runtimeLoad({baseOnly=false}={}){
   if(!authenticated||epoch!==sessionEpoch||generation!==modelEpoch)throw Error('Model or session changed.');
   const core=attachWHIPResearch(result.core,pitchers,selectedModel.whipResearch);
   const combined={...result,core:attachHitterResearch(core,hitters,selectedModel.whipResearch)};
-  return selectedModel.whipResearch==='pitcher_composite'?attachOfficialComponentWorkload(combined,result.componentBaseline):combined;
+  if(selectedModel.whipResearch!=='pitcher_composite')return combined;
+  const official=attachOfficialComponentWorkload(combined,result.componentBaseline);
+  if(!selectedModel.mcMedian)return official;
+  const mc=await supplementLoad({snapshot:selectedModel.mcMedian},'atlas-mc-median',epoch,cache);
+  if(!authenticated||epoch!==sessionEpoch||generation!==modelEpoch)throw Error('Model or session changed.');
+  if(mc.run?.count!==12000||!mc.players||!Object.keys(mc.players).length)throw Error('Incomplete MC projection data.');
+  return {...official,core:{...official.core,mcMedian:mc.players,model_name:selectedModel.label,
+   projection_note:'Median of 12,000 simulated seasons. Counting stats include seasons with no MLB work. Rates use seasons with 100 PA or 20 IP. Free agents, players outside the simulation and custom scenarios use Component Blend. Each stat and fantasy total has its own median.'}};
  }
  return result;
 }
@@ -299,6 +306,7 @@ window.skillGradesDownload=async path=>{
 };
 async function downloadProjections(path){
  const model=activeModel();
+ if(model.mcMedian)return download(model.mcMedian,path);
  if(model.whipResearch==='pitcher_composite')return download(componentRiskSource.snapshot,path);
  if(model.runtime===hitterLineupSource.base){
   const {core,saves}=await runtimeLoad();
@@ -324,7 +332,7 @@ async function showView(){
  if(!authenticated)return;
  const id=++requestId,roster=selectedView()==='roster';
  $('modelControls').hidden=false;
- const granular=activeModel().whipResearch==='pitcher_composite';
+ const granular=activeModel().whipResearch==='pitcher_composite'&&!activeModel().mcMedian;
  $('teamLineups').hidden=$('downloadWorkbook').hidden=!granular;
  if(!granular)clearTeamLineups();
  if($('active-model-label'))$('active-model-label').textContent=activeModel().label;
@@ -339,7 +347,7 @@ async function showView(){
   await window.skillGradesLoad();
   if(!authenticated||id!==requestId)return;
   $('dashboard').title=roster?'Roster builder':'Player rankings';
-  $('dashboard').src=(roster?'roster-builder.html?v=dc-left-1':'rankings.html?v=pa-budget-20261120')+'&model='+encodeURIComponent(modelKey);
+  $('dashboard').src=(roster?'roster-builder.html?v=mc-20261215':'rankings.html?v=mc-20261215')+'&model='+encodeURIComponent(modelKey);
   $('dashboard').hidden=false;$('status').textContent='';
  }catch(error){if(id===requestId&&authenticated){$('status').textContent=error.message;$('retry').hidden=false;}}
 }
