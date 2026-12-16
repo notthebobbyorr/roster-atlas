@@ -5,7 +5,7 @@ import {hitterOutcomeColumns} from './hitter-outcomes.mjs?v=single-hr-total-2026
 import {withPitcherDifference} from './pitcher-outcomes.mjs?v=pitcher-research-20261118';
 import {mountWorkloadScenarios} from './playing-time-scenarios-ui.mjs?v=pa-budget-20261120';
 import {playingTimePreviewStore,playingTimeInput,parsePlayingTime} from './playing-time-preview.mjs?v=saved-workloads-1';
-import {draftChampionsPace,draftChampionsHTML,draftChampionsCSV} from './draft-champions.mjs?v=sstats-rates-20261115';
+import {draftChampionsPace,draftChampionsHTML,draftChampionsCSV} from './draft-champions.mjs?v=per-spot-1';
 import {rotationContext} from './rotation-context.mjs?v=combined-blend-20261119';
 import {pitcherTeamControls} from './pitcher-team-preview.mjs?v=pitcher-teams-20261118';
 import {mountWHIPComparison,whipComparisonButton} from './whip-comparison.mjs?v=pa-budget-20261120';
@@ -158,7 +158,7 @@ function renderTotals(){
  const {totals,coverage}=teamTotals(rosterRows);
  const pace=draftChampionsPace(rosterRows,currentTeam().dcTarget??80,{totals,coverage});
  $('dc-rates').innerHTML=draftChampionsHTML(pace);
- $('dc-summary').textContent=pace.known?pace.met+'/10 rates meet '+pace.level+'% pace'+(pace.known<10?' · '+pace.known+'/10 rated':'')+(pace.partial?' · partial coverage':''):'Add players to compare pace';
+ $('dc-summary').textContent=pace.known?pace.met+'/10 categories meet '+pace.level+'% pace'+(pace.known<10?' · '+pace.known+'/10 rated':'')+(pace.partial?' · partial coverage':''):'Add players to compare pace';
  $('dc-export').disabled=!pace.known;
  $('totals').innerHTML=totalsColumns.map(([key,label,digits])=>{
   const value=key==='IP'?formatInnings(totals[key]):fmt(totals[key],digits),c=coverage[key];
@@ -180,7 +180,7 @@ function riskCells(f){return componentRiskColumns.map(([key,,digits])=>'<td clas
 function statHeaders(){return playerColumns.map(([,label])=>'<th>'+label+'</th>').join('');}
 function renderLineup(){
  const rateCell=r=>{
-  const value=r.value===Infinity?'∞':fmt(r.value,r.digits);
+  const value=fmt(r.value,r.digits);
   const status={ahead:'Ahead',on:'On target',behind:'Behind',unknown:'Unrated'}[r.status];
   return '<td class="dc-'+r.status+'">'+value+'<small>'+status+' · '+r.known+'/'+r.total+'</small></td>';
  };
@@ -193,12 +193,12 @@ function renderLineup(){
   const starters=rows.filter(r=>r.pick.lineupSlot),bench=rows.filter(r=>!r.pick.lineupSlot);
   const rates=unit=>draftChampionsPace(unit,80).rates.filter(r=>r.kind===kind);
   const benchRates=rates(bench);
-  const categoryRows=rates(starters).map((r,i)=>'<tr><th scope="row">'+r.unit+'<small>'+((r.inverse||r.lower)?'Lower':'Higher')+' is better</small></th>'+rateCell(r)+'<td>'+fmt(r.targets[80],r.digits)+'</td>'+rateCell(benchRates[i])+'</tr>').join('');
+  const categoryRows=rates(starters).map((r,i)=>'<tr><th scope="row">'+r.unit+'<small>'+(r.lower?'Lower':'Higher')+' is better</small></th>'+rateCell(r)+'<td>'+fmt(r.targets[80],r.digits)+'</td>'+rateCell(benchRates[i])+'</tr>').join('');
   const weight=kind==='Hitter'?'PA':'IP';
   const skills=unitSkills[kind].map(([key,label])=>'<tr><th scope="row">'+label+'</th>'+skillCell(starters,key,weight)+skillCell(bench,key,weight)+'</tr>').join('');
-  return '<div><h3>'+kind+'s</h3><p>'+starters.length+'/'+slots[kind].length+' starting slots filled · '+bench.length+' on bench</p><div class="dc-scroll"><table><thead><tr><th>Category rate</th><th>Starters</th><th>DC 80th</th><th>Bench</th></tr></thead><tbody>'+categoryRows+'</tbody></table></div><div class="dc-scroll"><table><thead><tr><th>Projected skill</th><th>Starters</th><th>Bench</th></tr></thead><tbody>'+skills+'</tbody></table></div></div>';
+  return '<div><h3>'+kind+'s</h3><p>'+starters.length+'/'+slots[kind].length+' starting slots filled · '+bench.length+' on bench</p><div class="dc-scroll"><table><thead><tr><th>Per spot</th><th>Starters</th><th>DC 80th</th><th>Bench</th></tr></thead><tbody>'+categoryRows+'</tbody></table></div><div class="dc-scroll"><table><thead><tr><th>Projected skill</th><th>Starters</th><th>Bench</th></tr></thead><tbody>'+skills+'</tbody></table></div></div>';
  }).join('');
- $('lineup-weight-note').textContent='Skill averages use projected hitter PA or pitcher IP. Coverage counts players with a known value and positive workload. Category rates use matched AB or IP. *The W/9 target uses DC wins and innings.'+lineupSkillNote;
+ $('lineup-weight-note').textContent='Counting stats average known projections in each group. Saves use pitchers assigned to RP. DC targets use 14 hitters, 9 pitchers and 2 RPs for saves. AVG is weighted by AB, ERA and WHIP by IP. Skills use PA or IP.'+lineupSkillNote;
 }
 function allowedSlots(pick){return lineupOptions(pick,optionsForPick(pick));}
 function lineupControl(pick){
