@@ -3,6 +3,7 @@ import {isSavedWorkload,validateWorkloadScenario} from './playing-time-scenarios
 import {roundInnings} from './workload-rounding.mjs?v=workload-rounding-1';
 
 import {lineupOptions,unitSkills} from './lineup.mjs';
+import {nfbcPositions} from './nfbc-2027.mjs';
 export const rosterPositions=['C','1B','2B','SS','3B','OF','UT','SP','RP'];
 export const hitterTargets={C:4,'1B':3,'2B':3,SS:3,'3B':3,OF:10};
 const finite=value=>typeof value==='number'&&Number.isFinite(value);
@@ -25,6 +26,26 @@ export function rosterAges(rows,season){
 export function assignmentOptions(entry){
  if(entry.kind==='Pitcher')return ['SP','RP'];
  return [...new Set([...rosterPositions.filter(pos=>pos!=='UT'&&pos!=='SP'&&pos!=='RP'&&entry.positions?.includes(pos)),'UT'])];
+}
+// Reconcile validated local and imported picks without replacing a valid user choice.
+export function refreshNfbcPicks(team,season){
+ const changes=[];
+ for(const pick of team.picks){
+  if(pick.placeholder||pick.kind!=='Hitter')continue;
+  const positions=nfbcPositions(pick.mlbid,pick.kind,season-1);
+  if(!positions)continue;
+  pick.eligible=assignmentOptions({kind:pick.kind,positions});
+  if(!pick.eligible.includes(pick.position)){
+   const old=pick.position;
+   pick.position=pick.eligible[0];
+   changes.push(pick.name+' moved from '+old+' to '+pick.position+'.');
+  }
+  if(pick.lineupSlot&&!lineupOptions(pick).includes(pick.lineupSlot)){
+   changes.push(pick.name+' needs a new lineup slot (previously '+pick.lineupSlot+').');
+   delete pick.lineupSlot;
+  }
+ }
+ return changes;
 }
 export function rosterTargets(split='27/23'){
  const hitters=split==='28/22'?28:27,pitchers=50-hitters;

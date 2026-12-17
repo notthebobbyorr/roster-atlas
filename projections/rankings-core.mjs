@@ -1,4 +1,5 @@
 import {rotationContext} from './rotation-context.mjs?v=combined-blend-20261119';
+import {nfbcPositions} from './nfbc-2027.mjs';
 import {hitterABPerPA} from './playing-time-preview.mjs?v=rotation-rates-20261104-1';
 import {projectInningsPerStart} from './pitcher-starts.mjs?v=hybrid-full-1';
 import {projectSaves} from './saves.mjs?v=closer-probability-20261115';
@@ -27,9 +28,11 @@ export function listRoles(rr,positions){
 }
 export function compileLists(rr,players,eligible){
  const profiles=new Map(players.map(p=>[`${p.mlbid}:${p.kind}`,p]));
+ const resolve=(row,profile)=>nfbcPositions(row.mlbid,row.kind,2026)??
+  (profile?.fantasy_positions?.length?profile.fantasy_positions:eligible(row.mlbid,row.kind,2026));
  const lists=Object.fromEntries(fantasyRoles.map(role=>[role,[]]));
  for(const row of rr.players){
-  const profile=profiles.get(row.key)||null,positions=profile?.fantasy_positions?.length?profile.fantasy_positions:eligible(row.mlbid,row.kind,2026);
+  const profile=profiles.get(row.key)||null,positions=resolve(row,profile);
   const entry={...row,profile,identity:profile?.identity,name:profile?.player_name||row.name,positions};
   for(const role of listRoles(row,positions))lists[role].push(entry);
  }
@@ -39,7 +42,7 @@ export function compileLists(rr,players,eligible){
   if(assigned.has(key)||!categories.every(field=>finite(profile.rates?.[field])))continue;
   const role=profile.kind==='Pitcher'?profile.assigned_role:'Hitter';
   if(!['Hitter','SP','RP','Swingman'].includes(role))continue;
-  const positions=profile.fantasy_positions?.length?profile.fantasy_positions:eligible(profile.mlbid,profile.kind,2026);
+  const positions=resolve(profile,profile);
   const membership=profile.neutral_context?null:playerOrganizations.players[String(profile.mlbid)],savedOrganization=profile.neutral_context?null:profile.projection_organization,
     org=membership?playerOrganizations.teams[String(membership[0])]:savedOrganization?[savedOrganization.id,savedOrganization.slug]:null;
   // Team filtering may use an organization; only RR assigns an MLB park/role.

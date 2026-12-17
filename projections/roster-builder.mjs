@@ -10,11 +10,11 @@ import {rotationContext} from './rotation-context.mjs?v=combined-blend-20261119'
 import {pitcherTeamControls} from './pitcher-team-preview.mjs?v=pitcher-teams-20261118';
 import {mountWHIPComparison,whipComparisonButton} from './whip-comparison.mjs?v=pa-budget-20261120';
 import {projectedSkillsHTML} from './projected-skills.mjs?v=universal-600pa-1';
-import {compileLists,projection} from './rankings-core.mjs?v=mc-20261215';
+import {compileLists,projection} from './rankings-core.mjs?v=nfbc-2027-1';
 import {starterRoles} from './starter-roles.mjs?v=rr-20261113-1';
 import {rosterStatus} from './roster-status.mjs?v=rr-20261113-1';
 import {formatInnings} from './workload-rounding.mjs?v=workload-rounding-1';
-import {assignmentOptions,createTeam,addPick,addPlaceholder,positionProgress,teamTotals,validateTeam,readTeamFile,cleanForecast,projectionAge,rosterAges} from './roster-builder-core.mjs?v=lineup-units-1';
+import {refreshNfbcPicks,assignmentOptions,createTeam,addPick,addPlaceholder,positionProgress,teamTotals,validateTeam,readTeamFile,cleanForecast,projectionAge,rosterAges} from './roster-builder-core.mjs?v=nfbc-2027-1';
 import {lineupOptions,setLineupSlot,slots,unitSkills,playerUnitSkills,weightedSkill} from './lineup.mjs';
 import {draftGuidelines} from './draft-guidelines.mjs?v=roster-builder-1';
 import {attachContracts} from './rankings-contracts.mjs?v=recommended-contracts-1';
@@ -83,11 +83,16 @@ const numericFilters=mountTableFilters({document,initial:savedPoolFilters?.numer
 for(const id of ['search','kind','position','forty-man','organization'])if(typeof savedPoolFilters?.[id]==='string')$(id).value=savedPoolFilters[id];
 if(!['','yes','no','unknown','rookie'].includes($('forty-man').value))$('forty-man').value='';
 function persistPoolFilters(){try{localStorage.setItem(poolFilterKey,JSON.stringify({...Object.fromEntries(['search','kind','position','forty-man','organization'].map(id=>[id,$(id).value])),numericFilters:numericFilters.get()}));}catch{$('status').textContent='Pool filters are active; device storage is unavailable.';}}
+const eligibilityChanges=new WeakMap();
+function applyEligibility(team){
+ eligibilityChanges.set(team,refreshNfbcPicks(team,season));
+ return team;
+}
 try{
  const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
  if(saved){
   if(saved.version!==1||!saved.teams||typeof saved.teams!=='object'||Object.keys(saved.teams).length>100)throw Error('Invalid saved team data.');
-  for(const [id,raw] of Object.entries(saved.teams)){const team=validateTeam(raw);if(id!==team.id)throw Error('Invalid saved team identity.');teams[id]=team;}
+  for(const [id,raw] of Object.entries(saved.teams)){const team=applyEligibility(validateTeam(raw));if(id!==team.id)throw Error('Invalid saved team identity.');teams[id]=team;}
   activeId=saved.activeId;
  }
 }catch(error){loadError='Saved teams could not be loaded: '+error.message;}
@@ -153,6 +158,8 @@ function renderTracker(){
  $('age-tracker').innerHTML='<span class="muted">July 1, '+season+'</span>'+['Hitter','Pitcher'].map(kind=>{const group=ages[kind];return '<span title="Arithmetic mean of known ages at July 1, '+season+'; every drafted player has equal weight">Avg '+kind.toLowerCase()+' age <strong>'+fmt(group.average)+'</strong> <small>'+group.known+'/'+group.total+' known</small></span>';}).join('');
  $('roster-count').textContent=progress.spots+' drafted · '+Math.max(0,50-progress.spots)+' spots open';
  $('position-note').textContent='Targets are minimums; extra players can fill any eligible hitter position or UT. Each player is counted once, in the assigned position. Extra H counts hitter depth beyond the 26 position minimums. '+parent.projectionPositionNote(2026);
+ const changes=eligibilityChanges.get(currentTeam());
+ if(changes?.length)$('position-note').textContent='NFBC changes on load. '+changes.join(' ')+' '+$('position-note').textContent;
 }
 function renderTotals(){
  const {totals,coverage}=teamTotals(rosterRows);
@@ -265,7 +272,7 @@ $('export-team').onclick=()=>action(()=>{refreshSnapshots();download(fileName()+
 $('import-team').onchange=async event=>{
  try{
   assertOwner();const file=event.target.files[0];if(!file)return;if(file.size>2_000_000)throw Error('Team file is too large.');
-  const team=readTeamFile(JSON.parse(await file.text()));assertOwner();
+  const team=applyEligibility(readTeamFile(JSON.parse(await file.text())));assertOwner();
   if(Object.hasOwn(teams,team.id)&&!window.confirm('Replace the saved team '+teams[team.id].name+' with this team file?'))return;
   if(!Object.hasOwn(teams,team.id)&&Object.keys(teams).length>=100)throw Error('You can save at most 100 teams.');
   if(team.method.startsWith('saved:')){if(!team.workloadScenario)throw Error('This team file needs its saved playing-time scenario.');scenarioUI.adopt(team.workloadScenario,{replace:true});}

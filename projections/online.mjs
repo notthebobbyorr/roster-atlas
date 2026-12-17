@@ -2,7 +2,7 @@ import {attachOfficialComponentWorkload,componentRiskProfiles,componentRiskSourc
 import {attachWHIPResearch, validateWHIPResearch, whipComparisonRows, whipResearchSource} from './whip-research.mjs?v=pitcher-teams-20261118';
 import {attachHitterResearch,hitterComparisonRows,hitterResearchKind,hitterResearchSource,validateHitterResearch} from './hitter-research.mjs?v=combined-blend-20261119';
 import {pitcherTeamKind,pitcherTeamSource,previewPitcherTeam,validatePitcherTeamContext} from './pitcher-team-preview.mjs?v=pitcher-teams-20261118';
-import {eligiblePositions,positionOptions,positionNote} from './positions.mjs?v=positions-1';
+import {eligiblePositions,positionOptions,positionNote} from './positions.mjs?v=nfbc-2027-1';
 import {Cloud} from '../api.mjs?v=auth-recovery-1';
 import {playingTimePreviewStore} from './playing-time-preview.mjs?v=saved-workloads-1';
 import {redirectRecovery} from '../auth-recovery.mjs?v=auth-recovery-1';
@@ -347,7 +347,7 @@ async function showView(){
   await window.skillGradesLoad();
   if(!authenticated||id!==requestId)return;
   $('dashboard').title=roster?'Roster builder':'Player rankings';
-  $('dashboard').src=(roster?'roster-builder.html?v=per-spot-1':'rankings.html?v=mc-20261215')+'&model='+encodeURIComponent(modelKey);
+  $('dashboard').src=(roster?'roster-builder.html?v=nfbc-2027-1':'rankings.html?v=nfbc-2027-1')+'&model='+encodeURIComponent(modelKey);
   $('dashboard').hidden=false;$('status').textContent='';
  }catch(error){if(id===requestId&&authenticated){$('status').textContent=error.message;$('retry').hidden=false;}}
 }
