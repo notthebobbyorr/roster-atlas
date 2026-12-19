@@ -1,3 +1,4 @@
+import {readRuntime} from './read-runtime.mjs';
 import {attachOfficialComponentWorkload,componentRiskProfiles,componentRiskSource} from './component-risk.mjs?v=skills-2027-dfcaf7bc6752';
 import {attachWHIPResearch, validateWHIPResearch, whipComparisonRows, whipResearchSource} from './whip-research.mjs?v=pitcher-teams-20261118';
 import {attachHitterResearch,hitterComparisonRows,hitterResearchKind,hitterResearchSource,validateHitterResearch} from './hitter-research.mjs?v=combined-blend-20261119';
@@ -62,9 +63,7 @@ async function runtimeLoad({baseOnly=false}={}){
  if(!cache.has(version))cache.set(version,(async()=>{
   const ready=await(await privateFetch(version,'index.json')).json();
   if(ready.kind!=='fantasy-atlas-runtime'||ready.version!==version)throw Error('The Atlas snapshot is not ready.');
-  const compressed=typeof DecompressionStream==='function';
-  const response=await privateFetch(version,compressed?'runtime.json.gz':'runtime.json');
-  const data=compressed?await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json():await response.json();
+  const data=await readRuntime(ready,path=>privateFetch(version,path));
   if(!authenticated||epoch!==sessionEpoch)throw Error('Session changed.');
   if(data.kind!=='roster-atlas-runtime'||data.schema_version!==1||!Array.isArray(data.core?.players)||!data.workloads?.players||!data.saves?.players||!data.contracts?.players)throw Error('The Atlas data format is not supported.');
   const outcomes=await supplementLoad(hitterOutcomeSource,'atlas-hitter-outcomes',epoch,cache);
